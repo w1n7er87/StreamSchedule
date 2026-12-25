@@ -1,4 +1,5 @@
-﻿using StreamSchedule.Data;
+﻿using StreamSchedule.Commands.TextCommands;
+using StreamSchedule.Data;
 using StreamSchedule.Data.Models;
 
 namespace StreamSchedule.Commands;
@@ -7,7 +8,7 @@ internal sealed class CommandManagement : Command
 {
     public override string Call => "cmd";
     public override Privileges Privileges => Privileges.Mod;
-    public override string Help => "manage simple text commands: -add/-rm (-p[priv] optional) [command name](required) [command content](required)";
+    public override string Help => $"manage simple text commands: -add/-rm (-p[priv] optional) [command name](required) [command content](required), action tags('[]'): {TextCommandHandler.Tags}";
     public override TimeSpan Cooldown => TimeSpan.FromSeconds((int)Cooldowns.Long);
     public override string[] Arguments => ["add", "rm", "p", "alias", "append", "edit"];
     public override List<string> Aliases { get; set; } = [];

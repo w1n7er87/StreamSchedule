@@ -147,8 +147,7 @@ internal class UserInfo2 : Command
         string B;
         if (bits > 0)
         {
-            List<Task<Emote?>> tasks = [];
-            tasks.AddRange(bitEmotes.Select(e => GraphQLClient.GetEmote(e.Id)));
+            List<Task<Emote?>> tasks = [.. bitEmotes.Select(e => GraphQLClient.GetEmote(e.Id))];
             await Task.WhenAll(tasks);
 
             List<string> bitemotes = [.. tasks.OrderBy(t => t.Result?.BitsBadgeTierSummary?.Threshold ?? 0).Select(emote => $"{emote.Result?.Token ?? ""} - {emote.Result?.BitsBadgeTierSummary?.Threshold ?? 0}")];
@@ -278,7 +277,7 @@ internal class UserInfo2 : Command
 
         hypeTrain += treasureDetails;
         hypeTrain += shared;
-        hypeTrain += string.Join("; ", user.Channel.HypeTrain.Execution.Participations?.Select(x => x?.ToString() ?? "") ?? []);
+        hypeTrain += string.Join("; ", user.Channel.HypeTrain.Execution.Participations?.OrderByDescending(p => p?.Quantity).Select(x => x?.ToString() ?? "") ?? []);
         return hypeTrain;
         
     }

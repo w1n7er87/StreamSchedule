@@ -21,14 +21,15 @@ internal sealed class Scramble : Command
     private static readonly Random random = new();
     private static bool muted = false;
     private const int minCount = 3;
-    private const int maxCount = 15;
-    private static readonly List<Token> Tokens;
-    private static readonly List<TokenPair> TokenPairs; 
-
+    private const int maxCount = 20;
+    
+    private static readonly List<string> Words;
+    
     static Scramble()
     {
-        Tokens = context.Tokens.AsNoTracking().ToList(); 
-        TokenPairs = context.TokenPairs.AsNoTracking().ToList();
+        List<TokenPair> tokenPairs = context.TokenPairs.AsNoTracking().ToList();
+        IEnumerable<int> candidates = tokenPairs.Where(tp => tp.Count >= 5).SelectMany(pair => new[] { pair.TokenID, pair.NextTokenID }).Distinct();
+        Words = context.Tokens.AsNoTracking().Where(tt => candidates.Contains(tt.TokenID)).Select(tt => tt.Value).ToList();
     }
     
     public override Task<CommandResult> Handle(UniversalMessageInfo message)
@@ -56,23 +57,20 @@ internal sealed class Scramble : Command
         bool ok = false;
         string word = "";
         int attempts = 0;
-
-        List<int> validTokensIDS = TokenPairs.Where(tp => tp.Count >= 5).SelectMany(pair => new[] { pair.TokenID, pair.NextTokenID }).Distinct().ToList();
-        List<Token> candidates = Tokens.Where(t => validTokensIDS.Contains(t.TokenID)).Where(tt => tt.Value.Length == desiredCount).ToList();
-
+        
+        List<string> candidateWords = Words.Where(w => w.Length == desiredCount).ToList();
+        
         while (!ok)
         {
-            if (candidates.Count == 0)
+            if (candidateWords.Count == 0)
             {
                 desiredCount = Math.Clamp(desiredCount - 1, minCount, maxCount);
-                candidates = Tokens.Where(t => validTokensIDS.Contains(t.TokenID)).Where(tt => tt.Value.Length == desiredCount).ToList();
+                candidateWords = Words.Where(w => w.Length == desiredCount).ToList();
                 attempts++;
                 continue;
             }
 
-            Token tt = candidates.ElementAt(Random.Shared.Next(candidates.Count));
-
-            word = tt.Value;
+            word = candidateWords.ElementAt(Random.Shared.Next(candidateWords.Count));
             ok = true;
         }
 

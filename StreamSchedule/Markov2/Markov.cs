@@ -327,7 +327,12 @@ public static partial class Markov
         else
         {
             while (generatedTokens.Count < maxLength)
-                if (generatedTokens.PickNextForward(method, generatedTokens.Count, ref maxLength, k, temperature)) break;
+
+                if (
+                    method.HasFlag(Method.reverse) ?
+                        generatedTokens.PickNextReverse(method, generatedTokens.Count, ref maxLength, k, temperature) 
+                        : generatedTokens.PickNextForward(method, generatedTokens.Count, ref maxLength, k, temperature))
+                    break;
 
             if (method.HasFlag(Method.reverse)) generatedTokens.Reverse();
         }
@@ -339,64 +344,67 @@ public static partial class Markov
         return result.Replace("\e", "").Replace("\r", "");
     }
 
-    private static bool PickNextForward(this List<int> sequence, Method method, int count, ref int targetCount, int k, double temperature)
+    extension(List<int> sequence)
     {
-        bool force = method.HasFlag(Method.force);
-
-        TokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithLastInSequence);
-        if (pairsWithLastInSequence is null || pairsWithLastInSequence.Count == 0) return true;
-        if (force)
+        private bool PickNextForward(Method method, int count, ref int targetCount, int k, double temperature)
         {
-            pairsWithLastInSequence = pairsWithLastInSequence.Where(tp => tp.NextTokenID != eolID).ToList();
-            if (pairsWithLastInSequence.Count == 0)
+            bool force = method.HasFlag(Method.force);
+
+            TokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithLastInSequence);
+            if (pairsWithLastInSequence is null || pairsWithLastInSequence.Count == 0) return true;
+            if (force)
             {
-                sequence.Add(eolID);
-                return true;
+                pairsWithLastInSequence = pairsWithLastInSequence.Where(tp => tp.NextTokenID != eolID).ToList();
+                if (pairsWithLastInSequence.Count == 0)
+                {
+                    sequence.Add(eolID);
+                    return true;
+                }
             }
-        }
 
-        TokenPair pairWithNext = SampleTopKWithTemperature(pairsWithLastInSequence, targetCount, temperature, count, force, k, false);
+            TokenPair pairWithNext = SampleTopKWithTemperature(pairsWithLastInSequence, targetCount, temperature, count, force, k, false);
 
-        sequence.Add(pairWithNext.NextTokenID);
+            sequence.Add(pairWithNext.NextTokenID);
 
-        if (targetCount - count == 1)
-        {
-            TokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithSelected);
-            pairsWithSelected ??= [];
-            if (pairsWithSelected.Count != 0 && pairsWithSelected.All(tp => tp.NextTokenID != eolID)) targetCount = Math.Min(absoluteMaxCount, targetCount + 1);
-        }
-
-        return false;
-    }
-
-    private static bool PickNextReverse(this List<int> sequence, Method method, int count, ref int targetCount, int k, double temperature)
-    {
-        bool force = method.HasFlag(Method.force);
-
-        ReverseTokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithLastInSequence);
-        if (pairsWithLastInSequence is null || pairsWithLastInSequence.Count == 0) return true;
-        if (force)
-        {
-            pairsWithLastInSequence = pairsWithLastInSequence.Where(tp => tp.TokenID != bolID).ToList();
-            if (pairsWithLastInSequence.Count == 0)
+            if (targetCount - count == 1)
             {
-                sequence.Add(bolID);
-                return true;
+                TokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithSelected);
+                pairsWithSelected ??= [];
+                if (pairsWithSelected.Count != 0 && pairsWithSelected.All(tp => tp.NextTokenID != eolID)) targetCount = Math.Min(absoluteMaxCount, targetCount + 1);
             }
+
+            return false;
         }
 
-        TokenPair pairWithNext = SampleTopKWithTemperature(pairsWithLastInSequence, targetCount, temperature, count, force, k, true);
-
-        sequence.Add(pairWithNext.TokenID);
-
-        if (targetCount - count == 1)
+        private bool PickNextReverse(Method method, int count, ref int targetCount, int k, double temperature)
         {
-            ReverseTokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithSelected);
-            pairsWithSelected ??= [];
-            if (pairsWithSelected.Count != 0 && pairsWithSelected.All(tp => tp.TokenID != bolID)) targetCount = Math.Min(absoluteMaxCount, targetCount + 1);
-        }
+            bool force = method.HasFlag(Method.force);
 
-        return false;
+            ReverseTokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithLastInSequence);
+            if (pairsWithLastInSequence is null || pairsWithLastInSequence.Count == 0) return true;
+            if (force)
+            {
+                pairsWithLastInSequence = pairsWithLastInSequence.Where(tp => tp.TokenID != bolID).ToList();
+                if (pairsWithLastInSequence.Count == 0)
+                {
+                    sequence.Add(bolID);
+                    return true;
+                }
+            }
+
+            TokenPair pairWithNext = SampleTopKWithTemperature(pairsWithLastInSequence, targetCount, temperature, count, force, k, true);
+
+            sequence.Add(pairWithNext.TokenID);
+
+            if (targetCount - count == 1)
+            {
+                ReverseTokenPairLookup.TryGetValue(sequence.Last(), out List<TokenPair>? pairsWithSelected);
+                pairsWithSelected ??= [];
+                if (pairsWithSelected.Count != 0 && pairsWithSelected.All(tp => tp.TokenID != bolID)) targetCount = Math.Min(absoluteMaxCount, targetCount + 1);
+            }
+
+            return false;
+        }
     }
 
     private static TokenPair SampleTopKWithTemperature(List<TokenPair> pairsWithLastInSequence, int max, double temperature, int count, bool force, int k, bool reverse)

@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 using StreamSchedule.Commands;
+using StreamSchedule.Commands.TextCommands;
 
 namespace StreamSchedule.Data.Models;
 
@@ -31,28 +32,5 @@ internal class TextCommand : ICommand
     [NotMapped] public Dictionary<int, Cooldown> PersonalCooldowns { get; } = [];
     [NotMapped] public string[]? Arguments => null;
 
-    public Task<CommandResult> Handle(UniversalMessageInfo message)
-    {
-        string[] replacement = message.Content.Split(' ', StringSplitOptions.TrimEntries);
-        int targetIndex = 0;
-
-        Span<string> split = Content.Split('`').AsSpan();
-        for (int i = 0; i < split.Length; i++)
-        {
-            if (split[i].StartsWith('/'))
-            {
-                split[i] = replacement.Length == 0 || replacement.Length - 1 < targetIndex || string.IsNullOrWhiteSpace(replacement[targetIndex]) ? split[i].Replace("/", "") : replacement[targetIndex][..Math.Min(replacement[targetIndex].Length, 50)];
-
-                targetIndex = Math.Min(replacement.Length - 1, targetIndex + 1);
-                continue;
-            }
-            
-            if (split[i].StartsWith('@'))
-            {
-                split[i] = message.Sender.Username!;
-            }
-        }
-
-        return Task.FromResult(new CommandResult(string.Join(null, split), false, true));
-    }
+    public Task<CommandResult> Handle(UniversalMessageInfo message) => TextCommandHandler.Handle(message, Content);
 }
