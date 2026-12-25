@@ -6,12 +6,12 @@ namespace StreamSchedule.Commands.TextCommands;
 internal static class TextCommandHandler
 {
     private static readonly Dictionary<string, Action> Actions;
+    public static string Tags => string.Join(" ", Actions.Select(t => t.Key));
 
     static TextCommandHandler()
     {
         Actions = Assembly.GetExecutingAssembly().DefinedTypes.Where(t => t.IsSubclassOf(typeof(Action))).Select(a => (Action)Activator.CreateInstance(a)!).ToDictionary(i =>  i.Token, i => i);
     }
-    public static string Tags => string.Join(" ", Actions.Select(t => t.Key));
     
     public static Task<CommandResult> Handle(UniversalMessageInfo message, string content)
     {

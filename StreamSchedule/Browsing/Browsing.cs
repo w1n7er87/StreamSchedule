@@ -118,7 +118,7 @@ public static class Browsing
         ]);
 
         options.PageLoadStrategy = PageLoadStrategy.Normal;
-        options.BrowserVersion = "146";
+        options.BrowserVersion = "159";
 
         BotCore.Nlog.Info("ceating driver");
 
@@ -129,7 +129,7 @@ public static class Browsing
             RequestMatcher = (data) => data.Headers?.TryGetValue("user-agent", out _) ?? false,
             RequestTransformer = (data) =>
             {
-                data.Headers!["user-agent"] = $"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{Random.Shared.Next(142, 146)}.0.0.0 Safari/537.36 OPR/{Random.Shared.Next(130, 131)}.0.0.0 (Edition Yx 05)";
+                data.Headers!["user-agent"] = $"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{Random.Shared.Next(142, 146)}.0.0.0 Safari/537.36 OPR/{Random.Shared.Next(150, 159)}.0.0.0 (Edition Yx 05)";
                 return data;
             }
         };
