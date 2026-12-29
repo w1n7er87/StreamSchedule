@@ -12,20 +12,55 @@ internal static class TextCommandHandler
     {
         Actions = Assembly.GetExecutingAssembly().DefinedTypes.Where(t => t.IsSubclassOf(typeof(Action))).Select(a => (Action)Activator.CreateInstance(a)!).ToDictionary(i =>  i.Token, i => i);
     }
-    
+
     public static Task<CommandResult> Handle(UniversalMessageInfo message, string content)
     {
-        List<string> commandTags = content.Split('`', StringSplitOptions.RemoveEmptyEntries).ToList();
+        List<Range> tags = [];
+        int? lastOpeningTag = null;
 
-        if (commandTags.Count <= 1) return Task.FromResult(new CommandResult(content, false, true));
-
-        for (int i = 0; i < commandTags.Count; i++)
+        for (int i = 0; i < content.Length; i++)
         {
-            if (commandTags[i].Length == 0) continue;
-            if (Actions.TryGetValue(commandTags[i][0].ToString(), out Action? action))
-                commandTags[i] = action.Do(commandTags[i][1 ..], message);
+            if (content[i] != '`') continue;
+
+            if (lastOpeningTag is null) { lastOpeningTag = i + 1; }
+            else
+            {
+                tags.Add(lastOpeningTag.Value..i);
+                lastOpeningTag = null;
+            }
         }
-        
-        return Task.FromResult(new CommandResult(string.Join(" ", commandTags), false, true));
+
+        if (tags.Count == 0) return Task.FromResult(new CommandResult(content, false, true));
+
+        List<string> final = [content[..(tags.First().Start.Value - 1)]];
+
+        if (tags.Count == 1)
+        {
+            string tagContent = content[tags.First()];
+            if (!string.IsNullOrWhiteSpace(tagContent) && Actions.TryGetValue(tagContent[0].ToString(), out Action? action))
+                final.Add(action.Do(tagContent[1 ..], message));
+        }
+        else
+        {
+            for (int i = 0; i < tags.Count; i++)
+            {
+                var currentTag = tags[i];
+
+                string tagContent = content[currentTag];
+
+                if (i > 0)
+                {
+                    var lastTag = tags[i - 1];
+                    final.Add(content[(lastTag.End.Value + 1) .. (currentTag.Start.Value - 1)]);
+                }
+
+                if (!string.IsNullOrWhiteSpace(tagContent) && Actions.TryGetValue(tagContent[0].ToString(), out Action? action))
+                    final.Add(action.Do(tagContent[1 ..], message));
+            }
+        }
+
+        final.Add(content[(tags.Last().End.Value + 1) ..]);
+
+        return Task.FromResult(new CommandResult(string.Join("", final), false, true));
     }
 }

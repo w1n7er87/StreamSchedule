@@ -20,6 +20,6 @@ public sealed class RandomValue : Action
             from = int.TryParse(split[0], out int ff) ? ff : 1;
             to = int.TryParse(split[1], out int tt) ? tt : 101;
         }
-        return Random.Shared.Next(from, to).ToString();
+        return Random.Shared.Next(from, int.Clamp(to, from, int.MaxValue - 1)).ToString();
     }
 }
